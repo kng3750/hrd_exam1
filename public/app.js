@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnSearch = document.getElementById('btnSearch');
 
   const keyNoticeBanner = document.getElementById('keyNoticeBanner');
+  const bannerTitle = document.getElementById('bannerTitle');
   const keyNoticeMessage = document.getElementById('keyNoticeMessage');
 
   const resultCountBadge = document.getElementById('resultCountBadge');
@@ -25,10 +26,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // Active View State ('card' | 'table')
   let activeView = 'card';
   let currentItems = [];
-
-  // Initialize Default Year (Current Year)
-  const currentYear = new Date().getFullYear();
-  implYyInput.value = currentYear;
 
   // Initial Fetch on Page Load
   fetchExamSchedule();
@@ -73,7 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // Date Formatting Helper (e.g. 20260107 -> 2026-01-07)
+  // Date Formatting Helper (e.g. 20250107 -> 2025-01-07)
   function formatDate(dateStr) {
     if (!dateStr || typeof dateStr !== 'string' || dateStr.trim() === '') {
       return null;
@@ -131,14 +128,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Fetch Exam Schedule Data from Backend Proxy API
   async function fetchExamSchedule() {
-    const implYy = implYyInput.value.trim();
+    const implYy = implYyInput.value;
     const qualgbCd = qualgbCdSelect.value;
     const jmCd = jmCdInput.value.trim();
-
-    if (!implYy) {
-      alert('시행년도를 입력해 주세요.');
-      return;
-    }
 
     // Reset UI state
     showLoading(true);
@@ -161,15 +153,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
       showLoading(false);
 
-      // Handle Key Missing or Key Error State
-      if (result.isKeyMissing || (result.message && result.message.includes('SERVICE_KEY'))) {
+      if (result.isDemoData && result.message) {
+        bannerTitle.textContent = '시험일정 안내 모드';
         keyNoticeMessage.textContent = result.message;
         keyNoticeBanner.classList.remove('hidden');
-      }
-
-      if (!result.success) {
-        emptyState.classList.remove('hidden');
-        return;
       }
 
       currentItems = result.items || [];
@@ -188,7 +175,8 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error('Fetch error:', error);
       showLoading(false);
       emptyState.classList.remove('hidden');
-      keyNoticeMessage.textContent = '서버 통신 오류가 발생했습니다. Vercel 배포 상태 및 API 키 설정을 확인해 주세요.';
+      bannerTitle.textContent = '서버 안내';
+      keyNoticeMessage.textContent = '데이터를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.';
       keyNoticeBanner.classList.remove('hidden');
     }
   }
