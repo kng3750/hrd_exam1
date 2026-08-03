@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const axios = require('axios');
 const xml2js = require('xml2js');
+const path = require('path');
 require('dotenv').config();
 
 const app = express();
@@ -9,12 +10,13 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static('public'));
+// 정적 파일 서빙 경로를 absolute path로 지정하여 Vercel Serverless 호환성 확보
+app.use(express.static(path.join(__dirname, 'public')));
 
 // 공공데이터포털 API 프록시 엔드포인트
 app.get('/api/exam-schedule', async (req, res) => {
   try {
-    const serviceKey = process.env.SERVICE_KEY;
+    const serviceKeyEnv = process.env.SERVICE_KEY;
     const { implYy, qualgbCd, jmCd, numOfRows = 50, pageNo = 1 } = req.query;
 
     if (!implYy) {
@@ -24,36 +26,49 @@ app.get('/api/exam-schedule', async (req, res) => {
       });
     }
 
-    if (!serviceKey || serviceKey === 'YOUR_SERVICE_KEY') {
+    if (!serviceKeyEnv || serviceKeyEnv === 'YOUR_SERVICE_KEY' || serviceKeyEnv.trim() === '') {
       return res.status(200).json({
         success: false,
         isKeyMissing: true,
-        message: '.env 파일 또는 Vercel 환경변수에 발급받으신 SERVICE_KEY를 설정해 주세요.',
+        message: 'Vercel 대시보드(Settings > Environment Variables) 또는 .env 파일에 SERVICE_KEY를 설정해 주세요.',
         items: []
       });
     }
 
-    const apiBaseUrl = 'http://apis.data.go.kr/B490007/qualExamSchd/getQualExamSchdList';
+    // 공공데이터포털 서비스키 특수문자 이중 인코딩(Double Encoding) 방지 정제
+    let cleanServiceKey = serviceKeyEnv.trim();
+    try {
+      // 이미 인코딩된 키인 경우 한 번 디코딩 후 정제
+      if (cleanServiceKey.includes('%')) {
+        cleanServiceKey = decodeURIComponent(cleanServiceKey);
+      }
+    } catch (e) {
+      console.warn('ServiceKey decode fallback:', e.message);
+    }
 
-    // 요청 파라미터 구성
-    const params = {
-      serviceKey: serviceKey,
-      numOfRows: numOfRows,
-      pageNo: pageNo,
+    // HTTPS 보안 요청 주소 사용
+    const apiBaseUrl = 'https://apis.data.go.kr/B490007/qualExamSchd/getQualExamSchdList';
+
+    // 쿼리 파라미터 직접 조립 (Axios params의 자동 인코딩으로 인한 오류 수수 방지)
+    const queryParams = new URLSearchParams({
+      serviceKey: cleanServiceKey,
+      numOfRows: numOfRows.toString(),
+      pageNo: pageNo.toString(),
       dataFormat: 'json',
-      implYy: implYy
-    };
+      implYy: implYy.toString()
+    });
 
-    if (qualgbCd) params.qualgbCd = qualgbCd;
-    if (jmCd) params.jmCd = jmCd;
+    if (qualgbCd) queryParams.append('qualgbCd', qualgbCd);
+    if (jmCd) queryParams.append('jmCd', jmCd);
 
-    console.log(`[API Request] Fetching exam schedule for year: ${implYy}, qualgbCd: ${qualgbCd || 'ALL'}, jmCd: ${jmCd || 'ALL'}`);
+    const requestUrl = `${apiBaseUrl}?${queryParams.toString()}`;
+    console.log(`[API Request] Fetching: implYy=${implYy}, qualgbCd=${qualgbCd || 'ALL'}, jmCd=${jmCd || 'ALL'}`);
 
-    const response = await axios.get(apiBaseUrl, {
-      params,
-      timeout: 10000,
+    const response = await axios.get(requestUrl, {
+      timeout: 12000,
       headers: {
-        'Accept': 'application/json, text/xml, */*'
+        'Accept': 'application/json, text/xml, */*',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
       }
     });
 
@@ -77,7 +92,7 @@ app.get('/api/exam-schedule', async (req, res) => {
         const errMsg = parsedXml.OpenAPI_ServiceResponse.cmmMsgHeader?.errMsg || 'OpenAPI 서비스 에러';
         return res.status(200).json({
           success: false,
-          message: `공공데이터포털 API 오류: ${errMsg}`,
+          message: `공공데이터포털 API 오류: ${errMsg} (SERVICE_KEY를 확인해 주세요)`,
           items: []
         });
       }
@@ -114,20 +129,25 @@ app.get('/api/exam-schedule', async (req, res) => {
     if (error.response && typeof error.response.data === 'string' && error.response.data.includes('SERVICE_KEY_IS_NOT_REGISTERED_ERROR')) {
       return res.status(200).json({
         success: false,
-        message: '등록되지 않거나 잘못된 SERVICE_KEY입니다. 공공데이터포털에서 활용 신청 상태를 확인해 주세요.',
+        message: '등록되지 않거나 잘못된 SERVICE_KEY입니다. Vercel 환경 변수에 올바른 공공데이터포털 인증키를 등록해 주세요.',
         items: []
       });
     }
 
     return res.status(500).json({
       success: false,
-      message: `서버 내부 오류: ${error.message}`,
+      message: `API 통신 오류: ${error.message}`,
       items: []
     });
   }
 });
 
-// 로컬 직접 실행 시에만 포트 바인딩 (Vercel Serverless 호출 시 불필요)
+// 루트 요청 시 index.html 서빙 (Vercel Serverless 대응)
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+// 로컬 직접 실행 시에만 포트 바인딩
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`===================================================`);

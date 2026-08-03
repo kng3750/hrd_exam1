@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (cleanStr.length === 8 && !isNaN(cleanStr)) {
       return `${cleanStr.substring(0, 4)}-${cleanStr.substring(4, 6)}-${cleanStr.substring(6, 8)}`;
     }
-    return cleanStr; // 이미 포맷되어 있거나 다른 형식일 경우 원본 반환
+    return cleanStr;
   }
 
   // Helper for Date Range Display
@@ -161,16 +161,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
       showLoading(false);
 
-      // Handle Key Missing State
-      if (result.isKeyMissing) {
+      // Handle Key Missing or Key Error State
+      if (result.isKeyMissing || (result.message && result.message.includes('SERVICE_KEY'))) {
         keyNoticeMessage.textContent = result.message;
         keyNoticeBanner.classList.remove('hidden');
       }
 
       if (!result.success) {
-        if (!result.isKeyMissing) {
-          alert(result.message || '데이터를 불러오는 도중 오류가 발생했습니다.');
-        }
         emptyState.classList.remove('hidden');
         return;
       }
@@ -191,7 +188,8 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error('Fetch error:', error);
       showLoading(false);
       emptyState.classList.remove('hidden');
-      alert('서버와 통신할 수 없습니다. 백엔드 서버 가동 상태를 확인해 주세요.');
+      keyNoticeMessage.textContent = '서버 통신 오류가 발생했습니다. Vercel 배포 상태 및 API 키 설정을 확인해 주세요.';
+      keyNoticeBanner.classList.remove('hidden');
     }
   }
 
