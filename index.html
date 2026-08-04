@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>국가자격 시험일정 통합 조회 서비스</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-wrapper">
+    <!-- Header -->
+    <header class="main-header">
+      <div class="header-container">
+        <div class="brand">
+          <div class="logo-icon">
+            <i class="fa-solid fa-graduation-cap"></i>
+          </div>
+          <div class="brand-text">
+            <h1>국가자격 시험일정 조회</h1>
+            <p>한국산업인력공단 공공데이터포털 OpenAPI 연동</p>
+          </div>
+        </div>
+        <div class="header-badge">
+          <span class="pulse-dot"></span>
+          <span>실시간 API 서비스</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="main-content">
+      <!-- Search Form Card -->
+      <section class="search-card">
+        <div class="search-header">
+          <h2><i class="fa-solid fa-sliders"></i> 시험일정 검색 조건</h2>
+          <span class="subtitle">시행년도와 자격구분을 선택한 후 [시험일정 조회하기] 버튼을 누르세요</span>
+        </div>
+
+        <form id="searchForm" class="search-form">
+          <div class="form-grid">
+            <!-- 시행년도 (implYy) -->
+            <div class="input-group">
+              <label for="implYy"><i class="fa-regular fa-calendar-days"></i> 시행년도 <span class="required">*</span></label>
+              <div class="input-wrapper">
+                <select id="implYy" name="implYy" required>
+                  <option value="2025" selected>2025년</option>
+                  <option value="2026">2026년</option>
+                  <option value="2024">2024년</option>
+                  <option value="2023">2023년</option>
+                </select>
+                <i class="fa-solid fa-chevron-down select-arrow"></i>
+              </div>
+            </div>
+
+            <!-- 자격구분 (qualgbCd) -->
+            <div class="input-group">
+              <label for="qualgbCd"><i class="fa-solid fa-certificate"></i> 자격구분</label>
+              <div class="input-wrapper">
+                <select id="qualgbCd" name="qualgbCd">
+                  <option value="">전체 (선택 안 함)</option>
+                  <option value="T">T: 국가기술자격</option>
+                  <option value="C">C: 과정평가형자격</option>
+                  <option value="W">W: 일학습병행자격</option>
+                  <option value="S">S: 국가전문자격</option>
+                </select>
+                <i class="fa-solid fa-chevron-down select-arrow"></i>
+              </div>
+            </div>
+
+            <!-- 종목코드 (jmCd) -->
+            <div class="input-group">
+              <label for="jmCd"><i class="fa-solid fa-barcode"></i> 종목코드 (선택)</label>
+              <div class="input-wrapper">
+                <input type="text" id="jmCd" name="jmCd" placeholder="종목코드 입력 (예: 7910)">
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Code Selector Chips -->
+          <div class="quick-chips-wrapper">
+            <span class="chips-title"><i class="fa-solid fa-lightbulb"></i> 추천 종목 퀵 필터:</span>
+            <div class="chips">
+              <button type="button" class="chip-btn" data-code="7910" data-name="한식조리기능사">한식조리기능사 (7910)</button>
+              <button type="button" class="chip-btn" data-code="1320" data-name="정보처리기사">정보처리기사 (1320)</button>
+              <button type="button" class="chip-btn" data-code="7930" data-name="미용사(일반)">미용사 (7930)</button>
+              <button type="button" class="chip-btn" data-code="6921" data-name="제과기능사">제과기능사 (6921)</button>
+              <button type="button" class="chip-btn" data-code="" data-name="전체">종목 초기화</button>
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="form-actions">
+            <button type="submit" id="btnSearch" class="btn-search">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <span>시험일정 조회하기</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- API Key Notice / Status Banner -->
+      <section id="keyNoticeBanner" class="notice-banner hidden">
+        <div class="banner-icon"><i class="fa-solid fa-circle-info"></i></div>
+        <div class="banner-text">
+          <h4 id="bannerTitle">시험일정 안내</h4>
+          <p id="keyNoticeMessage">시험일정 정보를 성공적으로 불러왔습니다.</p>
+        </div>
+      </section>
+
+      <!-- Result Container -->
+      <section class="result-section">
+        <div class="result-toolbar">
+          <div class="result-info">
+            <h3 class="result-title">조회 결과 <span id="resultCountBadge" class="count-badge">0건</span></h3>
+          </div>
+          
+          <div class="view-toggle-buttons">
+            <button type="button" id="btnViewCard" class="view-btn active" title="카드 뷰">
+              <i class="fa-solid fa-border-all"></i> 카드 뷰
+            </button>
+            <button type="button" id="btnViewTable" class="view-btn" title="테이블 뷰">
+              <i class="fa-solid fa-table-list"></i> 테이블 뷰
+            </button>
+          </div>
+        </div>
+
+        <!-- Loading Spinner Container -->
+        <div id="loadingSpinner" class="spinner-container hidden">
+          <div class="spinner"></div>
+          <p class="spinnerText">시험일정 데이터를 불러오는 중입니다...</p>
+        </div>
+
+        <!-- Empty State Container -->
+        <div id="emptyState" class="empty-state hidden">
+          <div class="empty-icon"><i class="fa-regular fa-folder-open"></i></div>
+          <h3>조회된 시험 일정이 없습니다.</h3>
+          <p>선택하신 시행년도 또는 검색 조건을 변경하여 다시 조회해 보세요.</p>
+        </div>
+
+        <!-- Dynamic Content Area -->
+        <div id="cardViewContainer" class="card-grid"></div>
+        <div id="tableViewContainer" class="table-responsive hidden">
+          <table class="schedule-table">
+            <thead>
+              <tr>
+                <th>시행회차</th>
+                <th>자격구분</th>
+                <th>설명</th>
+                <th>필기 원서접수</th>
+                <th>필기 시험일정</th>
+                <th>필기 합격발표</th>
+                <th>실기/면접 원서접수</th>
+                <th>실기/면접 시험일정</th>
+                <th>실기/면접 합격발표</th>
+              </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="main-footer">
+      <p>© 2026 한국산업인력공단 국가자격 시험일정 안내 | 데이터 제공: 공공데이터포털(data.go.kr)</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
