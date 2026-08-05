@@ -143,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const params = new URLSearchParams({
         implYy: implYy,
-        numOfRows: '100'
+        numOfRows: '50'
       });
       if (qualgbCd) params.append('qualgbCd', qualgbCd);
       if (jmCd) params.append('jmCd', jmCd);
